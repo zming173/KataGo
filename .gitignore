@@ -92,3 +92,8 @@ cpp/build.ninja
 cpp/KataGoSwift.*
 cpp/include/KataGoSwift/KataGoSwift-swift.h
 cpp/external/katagocoreml/proto/
+
+# LizzieYzy GUI: only the patch and README are tracked; the local install and built jar are not
+lizzieyzy-walls/*
+!lizzieyzy-walls/README.md
+!lizzieyzy-walls/lizzieyzy-walls.patch

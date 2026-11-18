@@ -1,0 +1,141 @@
+diff --git a/src/main/java/featurecat/lizzie/Config.java b/src/main/java/featurecat/lizzie/Config.java
+index d217706..4ee7071 100644
+--- a/src/main/java/featurecat/lizzie/Config.java
++++ b/src/main/java/featurecat/lizzie/Config.java
+@@ -1310,6 +1310,7 @@ public class Config {
+     loadSgfLast = uiConfig.optBoolean("load-sgf-last", false);
+     useShortcutKataEstimate = uiConfig.optBoolean("shortcut-kata-estimate", false);
+     kataRules = uiConfig.optString("kata-rules", "");
++    featurecat.lizzie.rules.Board.wallPoints = uiConfig.optString("wall-points", "");
+     autoLoadKataRules = uiConfig.optBoolean("auto-load-kata-rules", false);
+     showTitleWr = uiConfig.optBoolean("show-title-wr", true);
+ 
+diff --git a/src/main/java/featurecat/lizzie/gui/BoardRenderer.java b/src/main/java/featurecat/lizzie/gui/BoardRenderer.java
+index 231bc7d..db0f9f6 100644
+--- a/src/main/java/featurecat/lizzie/gui/BoardRenderer.java
++++ b/src/main/java/featurecat/lizzie/gui/BoardRenderer.java
+@@ -837,6 +837,22 @@ public class BoardRenderer {
+       // Draw the star points
+       drawStarPoints(g);
+ 
++      // Draw interior walls as gray blocks (adjacent walls merge into one block)
++      if (featurecat.lizzie.rules.Board.wallPoints != null
++          && !featurecat.lizzie.rules.Board.wallPoints.trim().isEmpty()) {
++        g.setColor(new java.awt.Color(110, 110, 110));
++        for (int wx = 0; wx < featurecat.lizzie.rules.Board.boardWidth; wx++) {
++          for (int wy = 0; wy < featurecat.lizzie.rules.Board.boardHeight; wy++) {
++            if (featurecat.lizzie.rules.Board.isWall(wx, wy)) {
++              int cx = scaledMarginWidth + squareWidth * wx;
++              int cy = scaledMarginHeight + squareHeight * wy;
++              g.fillRect(
++                  cx - squareWidth / 2, cy - squareHeight / 2, squareWidth + 1, squareHeight + 1);
++            }
++          }
++        }
++      }
++
+       // Draw coordinates if enabled
+       if (showCoordinates()) {
+         g.setColor(Color.BLACK);
+diff --git a/src/main/java/featurecat/lizzie/gui/FloatBoardRenderer.java b/src/main/java/featurecat/lizzie/gui/FloatBoardRenderer.java
+index 5c1b5cc..f0b5070 100644
+--- a/src/main/java/featurecat/lizzie/gui/FloatBoardRenderer.java
++++ b/src/main/java/featurecat/lizzie/gui/FloatBoardRenderer.java
+@@ -2966,6 +2966,22 @@ public class FloatBoardRenderer {
+       // Draw the star points
+       drawStarPoints(g);
+ 
++      // Draw interior walls as gray blocks (adjacent walls merge into one block)
++      if (featurecat.lizzie.rules.Board.wallPoints != null
++          && !featurecat.lizzie.rules.Board.wallPoints.trim().isEmpty()) {
++        g.setColor(new java.awt.Color(110, 110, 110));
++        for (int wx = 0; wx < featurecat.lizzie.rules.Board.boardWidth; wx++) {
++          for (int wy = 0; wy < featurecat.lizzie.rules.Board.boardHeight; wy++) {
++            if (featurecat.lizzie.rules.Board.isWall(wx, wy)) {
++              int cx = scaledMarginWidth + squareWidth * wx;
++              int cy = scaledMarginHeight + squareHeight * wy;
++              g.fillRect(
++                  cx - squareWidth / 2, cy - squareHeight / 2, squareWidth + 1, squareHeight + 1);
++            }
++          }
++        }
++      }
++
+       // Draw coordinates if enabled
+       if (showCoordinates()) {
+         g.setColor(Color.BLACK);
+diff --git a/src/main/java/featurecat/lizzie/gui/SubBoardRenderer.java b/src/main/java/featurecat/lizzie/gui/SubBoardRenderer.java
+index bfe2c7b..502c494 100644
+--- a/src/main/java/featurecat/lizzie/gui/SubBoardRenderer.java
++++ b/src/main/java/featurecat/lizzie/gui/SubBoardRenderer.java
+@@ -376,6 +376,22 @@ public class SubBoardRenderer {
+       // Draw the star points
+       drawStarPoints(g);
+ 
++      // Draw interior walls as gray blocks (adjacent walls merge into one block)
++      if (featurecat.lizzie.rules.Board.wallPoints != null
++          && !featurecat.lizzie.rules.Board.wallPoints.trim().isEmpty()) {
++        g.setColor(new java.awt.Color(110, 110, 110));
++        for (int wx = 0; wx < featurecat.lizzie.rules.Board.boardWidth; wx++) {
++          for (int wy = 0; wy < featurecat.lizzie.rules.Board.boardHeight; wy++) {
++            if (featurecat.lizzie.rules.Board.isWall(wx, wy)) {
++              int cx = scaledMarginWidth + squareWidth * wx;
++              int cy = scaledMarginHeight + squareHeight * wy;
++              g.fillRect(
++                  cx - squareWidth / 2, cy - squareHeight / 2, squareWidth + 1, squareHeight + 1);
++            }
++          }
++        }
++      }
++
+       // Draw coordinates if enabled
+       if (showCoordinates()) {
+         g.setColor(Color.BLACK);
+diff --git a/src/main/java/featurecat/lizzie/rules/Board.java b/src/main/java/featurecat/lizzie/rules/Board.java
+index e832fbb..3b1175f 100644
+--- a/src/main/java/featurecat/lizzie/rules/Board.java
++++ b/src/main/java/featurecat/lizzie/rules/Board.java
+@@ -351,7 +351,42 @@ public class Board {
+    * @return whether or not this coordinate is part of the board
+    */
+   public static boolean isValid(int x, int y) {
+-    return x >= 0 && x < boardWidth && y >= 0 && y < boardHeight;
++    return x >= 0 && x < boardWidth && y >= 0 && y < boardHeight && !isWall(x, y);
++  }
++
++  // ---- Interior walls (for the walls version of KataGo) ----
++  // Wall points come from "wall-points" in config.txt, e.g. "D4,E4,F4,D5,E5,F5,D6,E6,F6".
++  // A wall is treated exactly like the board edge: not playable and not a liberty.
++  public static String wallPoints = "";
++  private static boolean[] wallCache = null;
++  private static String wallCacheKey = null;
++
++  public static boolean isWall(int x, int y) {
++    if (wallPoints == null || wallPoints.trim().isEmpty()) return false;
++    if (x < 0 || x >= boardWidth || y < 0 || y >= boardHeight) return false;
++    String key = boardWidth + "x" + boardHeight + ":" + wallPoints;
++    if (wallCache == null || !key.equals(wallCacheKey)) {
++      boolean[] cache = new boolean[boardWidth * boardHeight];
++      for (String s : wallPoints.split("[,\\s]+")) {
++        if (s.isEmpty()) continue;
++        Optional<int[]> c = asCoordinates(s.toUpperCase(Locale.ENGLISH));
++        if (c.isPresent()) {
++          int wx = c.get()[0];
++          int wy = c.get()[1];
++          if (wx >= 0 && wx < boardWidth && wy >= 0 && wy < boardHeight)
++            cache[wx * boardHeight + wy] = true;
++        }
++      }
++      wallCache = cache;
++      wallCacheKey = key;
++    }
++    return wallCache[x * boardHeight + y];
++  }
++
++  public static boolean hasWalls() {
++    for (int x = 0; x < boardWidth; x++)
++      for (int y = 0; y < boardHeight; y++) if (isWall(x, y)) return true;
++    return false;
+   }
+ 
+   public static boolean isValid(int[] c) {
